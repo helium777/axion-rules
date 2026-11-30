@@ -1,0 +1,28 @@
+{
+  "name": "axion-rules",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Compiled routing rulesets for Axion.",
+  "scripts": {
+    "build": "tsx src/index.ts",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "format": "biome format --write",
+    "typecheck": "tsc --noEmit",
+    "cf:deploy": "cf deploy ./dist",
+    "cf:dry-run": "cf deploy ./dist --dry-run"
+  },
+  "type": "module",
+  "dependencies": {
+    "consola": "^3.4.2",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.14",
+    "@types/node": "^26.6.1",
+    "cf": "1.0.0-rc.6",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2"
+  }
+}
