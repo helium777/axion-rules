@@ -6,17 +6,17 @@
  * - `global-domain`:
  *   Start from `geolocation-!cn` minus `@cn` tags, subtract `EXCLUDED_GLOBAL_BLOCKS`,
  *   then subtract `cn-domain`.
- * - `httpdns-cn`:
+ * - `httpdns-domain`:
  *   `category-httpdns-cn` endpoints verbatim.
- * - `ai`:
+ * - `ai-domain`:
  *   `category-ai-!cn` minus `@ads` telemetry endpoints.
- * - `telegram`:
+ * - `telegram-domain`:
  *   `telegram` domains verbatim.
- * - `game-download`:
+ * - `game-download-domain`:
  *   Union `uklans/cache-domains` game platforms with `category-game-platforms-download`
  *   minus `@cn` tags, then subtract `cn-domain`.
  *
- * Consumers should evaluate `cn-domain` before `global-domain` and `game-download`
+ * Consumers should evaluate `cn-domain` before `global-domain` and `game-download-domain`
  * because specific China CDN subdomains can fall under broader parent suffixes.
  */
 
@@ -96,10 +96,19 @@ function compileDlcRules(
   return finalizeDomainSet(label, parsed.rules);
 }
 
+export interface CompiledDomainRuleSets {
+  readonly cn: DomainRuleSet;
+  readonly global: DomainRuleSet;
+  readonly httpdns: DomainRuleSet;
+  readonly ai: DomainRuleSet;
+  readonly telegram: DomainRuleSet;
+  readonly gameDownload: DomainRuleSet;
+}
+
 /** Compiles all domain rule-sets purely in memory from fetched upstream datasets. */
 export function compileDomainRuleSets(
   inputs: DomainCompileInputs,
-): readonly DomainRuleSet[] {
+): CompiledDomainRuleSets {
   const { dlc, cacheDomains } = inputs;
 
   // cn-domain
@@ -131,29 +140,35 @@ export function compileDomainRuleSets(
 
   // Focused DLC rule-sets
   const httpdnsRules = compileDlcRules(
-    'httpdns-cn',
+    'httpdns-domain',
     dlc.getBlock('category-httpdns-cn'),
   );
   const aiRules = compileDlcRules(
-    'ai',
+    'ai-domain',
     dlc.getBlock('category-ai-!cn'),
     (r) => !hasDlcTag(r, 'ads'),
   );
-  const telegramRules = compileDlcRules('telegram', dlc.getBlock('telegram'));
+  const telegramRules = compileDlcRules(
+    'telegram-domain',
+    dlc.getBlock('telegram'),
+  );
 
-  // game-download: uklans/cache-domains ∪ DLC game downloads (non-@cn) \ cn-domain
+  // game-download-domain: uklans/cache-domains ∪ DLC game downloads (non-@cn) \ cn-domain
   const dlcGameAll = dlc.getBlock('category-game-platforms-download');
   const dlcGameNonCn = dlcGameAll.filter((r) => !hasDlcTag(r, 'cn'));
   const dlcGameParsed = parseDlcRules(dlcGameNonCn);
   const gameMerged = cacheDomains.union(dlcGameParsed.rules);
   const gameSubtracted = gameMerged.subtract(cnRules);
   consola.info(
-    `[game-download] ${cacheDomains.size} cache-domains + ${dlcGameParsed.rules.size} DLC (-${dlcGameAll.length - dlcGameNonCn.length} @cn, -${dlcGameParsed.dropped} unsupported, -${gameMerged.size - gameSubtracted.size} CN overlap) -> ${gameSubtracted.size} rules.`,
+    `[game-download-domain] ${cacheDomains.size} cache-domains + ${dlcGameParsed.rules.size} DLC (-${dlcGameAll.length - dlcGameNonCn.length} @cn, -${dlcGameParsed.dropped} unsupported, -${gameMerged.size - gameSubtracted.size} CN overlap) -> ${gameSubtracted.size} rules.`,
   );
-  const gameDownloadRules = finalizeDomainSet('game-download', gameSubtracted);
+  const gameDownloadRules = finalizeDomainSet(
+    'game-download-domain',
+    gameSubtracted,
+  );
 
-  return [
-    {
+  return {
+    cn: {
       name: 'cn-domain',
       kind: 'domain',
       description:
@@ -161,40 +176,40 @@ export function compileDomainRuleSets(
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: cnRules,
     },
-    {
+    global: {
       name: 'global-domain',
       kind: 'domain',
       description: 'Non-China global domains',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: globalRules,
     },
-    {
-      name: 'httpdns-cn',
+    httpdns: {
+      name: 'httpdns-domain',
       kind: 'domain',
       description: 'Mainland China application HTTPDNS service endpoints',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: httpdnsRules,
     },
-    {
-      name: 'ai',
+    ai: {
+      name: 'ai-domain',
       kind: 'domain',
       description: 'Non-China generative AI and developer assistant domains',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: aiRules,
     },
-    {
-      name: 'telegram',
+    telegram: {
+      name: 'telegram-domain',
       kind: 'domain',
       description: 'Telegram messaging and ecosystem domains',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: telegramRules,
     },
-    {
-      name: 'game-download',
+    gameDownload: {
+      name: 'game-download-domain',
       kind: 'domain',
       description: 'Game platform content delivery and download CDN domains',
       sources: [CACHE_DOMAINS_MANIFEST_URL, DOMAIN_LIST_COMMUNITY_URL],
       rules: gameDownloadRules,
     },
-  ];
+  };
 }

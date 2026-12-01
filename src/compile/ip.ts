@@ -65,12 +65,16 @@ function finalizeIpSet(label: string, entries: readonly string[]): IpSet {
   return rules;
 }
 
+export interface CompiledIpRuleSets {
+  readonly private: IpRuleSet;
+  readonly cn: IpRuleSet;
+  readonly telegram: IpRuleSet;
+}
+
 /** Compiles `private-ip`, `cn-ip`, and `telegram-ip` from fetched upstream CIDR lists. */
-export function compileIpRuleSets(
-  inputs: IpCompileInputs,
-): readonly IpRuleSet[] {
-  return [
-    {
+export function compileIpRuleSets(inputs: IpCompileInputs): CompiledIpRuleSets {
+  return {
+    private: {
       name: 'private-ip',
       kind: 'ip',
       description:
@@ -78,7 +82,7 @@ export function compileIpRuleSets(
       sources: PRIVATE_IP_SOURCES,
       rules: finalizeIpSet('private-ip', PRIVATE_IP_CIDRS),
     },
-    {
+    cn: {
       name: 'cn-ip',
       kind: 'ip',
       description:
@@ -86,12 +90,12 @@ export function compileIpRuleSets(
       sources: [CHINA_OPERATOR_IP_URL],
       rules: finalizeIpSet('cn-ip', inputs.cnIp),
     },
-    {
+    telegram: {
       name: 'telegram-ip',
       kind: 'ip',
       description: 'Official Telegram IPv4/IPv6 CIDR ranges',
       sources: [TELEGRAM_IP_URL],
       rules: finalizeIpSet('telegram-ip', inputs.telegramIp),
     },
-  ];
+  };
 }

@@ -124,9 +124,18 @@ async function main(): Promise<void> {
     ]);
 
     consola.info('Compiling rule-sets...');
+    const ip = compileIpRuleSets({ cnIp, telegramIp });
+    const domain = compileDomainRuleSets({ dlc, cacheDomains });
     const ruleSets: readonly RuleSet[] = [
-      ...compileIpRuleSets({ cnIp, telegramIp }),
-      ...compileDomainRuleSets({ dlc, cacheDomains }),
+      ip.private,
+      ip.cn,
+      domain.cn,
+      domain.global,
+      domain.httpdns,
+      domain.ai,
+      domain.telegram,
+      ip.telegram,
+      domain.gameDownload,
     ];
 
     consola.info('Exporting artifacts to disk...');
