@@ -3,6 +3,7 @@ import { fetchJson, fetchLines } from './http';
 
 const CACHE_DOMAINS_BASE_URL =
   'https://raw.githubusercontent.com/uklans/cache-domains/master/';
+const WILDCARD_PREFIX = '*.';
 
 export const CACHE_DOMAINS_MANIFEST_URL = `${CACHE_DOMAINS_BASE_URL}cache_domains.json`;
 
@@ -42,8 +43,8 @@ export async function fetchCacheDomains(
   const sub = new Set<string>();
   for (const lines of fileLines) {
     for (const line of lines) {
-      if (line.startsWith('*.')) {
-        const domain = normalizeDomain(line.slice(2));
+      if (line.startsWith(WILDCARD_PREFIX)) {
+        const domain = normalizeDomain(line.slice(WILDCARD_PREFIX.length));
         if (domain.length > 0) sub.add(domain);
       } else {
         const domain = normalizeDomain(line);

@@ -6,6 +6,8 @@ export const DOMAIN_LIST_COMMUNITY_URL =
   'https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat_plain.yml';
 
 const UNSUPPORTED_PREFIX = /^(?:regexp|regex|keyword):/;
+const FULL_PREFIX = 'full:';
+const DOMAIN_PREFIX = 'domain:';
 
 interface DlcYamlDoc {
   readonly lists: readonly {
@@ -46,11 +48,11 @@ export function parseDlcRules(rawRules: readonly string[]): {
       continue;
     }
 
-    const isExact = raw.startsWith('full:');
+    const isExact = raw.startsWith(FULL_PREFIX);
     const body = isExact
-      ? raw.slice(5)
-      : raw.startsWith('domain:')
-        ? raw.slice(7)
+      ? raw.slice(FULL_PREFIX.length)
+      : raw.startsWith(DOMAIN_PREFIX)
+        ? raw.slice(DOMAIN_PREFIX.length)
         : raw;
 
     const domain = normalizeDomain(body);

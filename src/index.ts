@@ -9,6 +9,7 @@ import {
 import { compileIpRuleSets } from './compile/ip';
 import { renderAxion } from './exporters/axion';
 import type { Exporter, RenderedArtifact, RuleSet } from './ruleset';
+import { renderIndexHtml } from './site';
 import { fetchCacheDomains } from './sources/cache-domains';
 import { fetchDomainListCommunity } from './sources/dlc';
 import { fetchLines } from './sources/http';
@@ -16,24 +17,11 @@ import { CHINA_OPERATOR_IP_URL, TELEGRAM_IP_URL } from './sources/ip';
 
 const EXPORTERS: readonly Exporter[] = [renderAxion];
 
-interface ManifestFormatEntry {
-  readonly path: string;
-  readonly sha256: string;
-  readonly size: number;
-}
-
-interface ManifestRuleSetEntry {
-  readonly kind: RuleSet['kind'];
-  readonly entries: number;
-  readonly sources: readonly string[];
-  readonly formats: Record<string, ManifestFormatEntry>;
-}
-
 async function emitArtifacts(
   ruleSets: readonly RuleSet[],
   exporters: readonly Exporter[],
   outDir: string,
-  timestamp: string,
+  generatedAt: Date,
 ): Promise<void> {
   const rendered = ruleSets.map((ruleSet) => ({
     ruleSet,
@@ -42,7 +30,7 @@ async function emitArtifacts(
       .filter((artifact): artifact is RenderedArtifact => artifact !== null),
   }));
 
-  const seenPaths = new Set<string>();
+  const seenPaths = new Set<string>(['manifest.json', 'index.html']);
   const dirs = new Set<string>([outDir]);
   for (const { artifacts } of rendered) {
     for (const artifact of artifacts) {
@@ -58,56 +46,69 @@ async function emitArtifacts(
   await Promise.all([...dirs].map((dir) => mkdir(dir, { recursive: true })));
 
   const entries = await Promise.all(
-    rendered.map(
-      async ({
-        ruleSet,
-        artifacts,
-      }): Promise<readonly [string, ManifestRuleSetEntry]> => {
-        const formatEntries = await Promise.all(
-          artifacts.map(
-            async (
-              artifact,
-            ): Promise<readonly [string, ManifestFormatEntry]> => {
-              const bytes =
-                typeof artifact.content === 'string'
-                  ? Buffer.from(artifact.content, 'utf8')
-                  : artifact.content;
-              await writeFile(join(outDir, artifact.path), bytes);
+    rendered.map(async ({ ruleSet, artifacts }) => {
+      const formatEntries = await Promise.all(
+        artifacts.map(async (artifact) => {
+          const bytes =
+            typeof artifact.content === 'string'
+              ? Buffer.from(artifact.content, 'utf8')
+              : artifact.content;
+          await writeFile(join(outDir, artifact.path), bytes);
 
-              return [
-                artifact.format,
-                {
-                  path: artifact.path,
-                  sha256: createHash('sha256').update(bytes).digest('hex'),
-                  size: bytes.byteLength,
-                },
-              ];
+          return [
+            artifact.format,
+            {
+              path: artifact.path,
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              size: bytes.byteLength,
             },
-          ),
-        );
+          ] as const;
+        }),
+      );
 
-        return [
-          ruleSet.name,
-          {
-            kind: ruleSet.kind,
-            entries: ruleSet.rules.size,
-            sources: ruleSet.sources,
-            formats: Object.fromEntries(formatEntries),
-          },
-        ];
-      },
-    ),
+      return [
+        ruleSet.name,
+        {
+          kind: ruleSet.kind,
+          description: ruleSet.description,
+          entries: ruleSet.rules.size,
+          sources: ruleSet.sources,
+          formats: Object.fromEntries(formatEntries),
+        },
+      ] as const;
+    }),
   );
 
   const manifest = {
-    generated_at: timestamp,
+    generated_at: generatedAt.toISOString(),
     rulesets: Object.fromEntries(entries),
   };
-  await writeFile(
-    join(outDir, 'manifest.json'),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-    'utf8',
-  );
+  const indexItems = entries.flatMap(([name, entry]) => {
+    const primary = entry.formats.axion;
+    return primary
+      ? [
+          {
+            name,
+            description: entry.description,
+            entries: entry.entries,
+            path: primary.path,
+            size: primary.size,
+          },
+        ]
+      : [];
+  });
+  await Promise.all([
+    writeFile(
+      join(outDir, 'manifest.json'),
+      `${JSON.stringify(manifest, null, 2)}\n`,
+      'utf8',
+    ),
+    writeFile(
+      join(outDir, 'index.html'),
+      renderIndexHtml(generatedAt, indexItems),
+      'utf8',
+    ),
+  ]);
 }
 
 async function main(): Promise<void> {
@@ -139,7 +140,7 @@ async function main(): Promise<void> {
     ];
 
     consola.info('Exporting artifacts to disk...');
-    await emitArtifacts(ruleSets, EXPORTERS, 'dist', new Date().toISOString());
+    await emitArtifacts(ruleSets, EXPORTERS, 'dist', new Date());
 
     const duration = (performance.now() - startTime).toFixed(1);
     consola.success(`Build completed successfully in ${duration}ms.`);
