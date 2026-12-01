@@ -1,0 +1,97 @@
+/**
+ * Compiles IP rule-sets:
+ * - `private-ip`: RFC 6890 / 8190 non-global ranges, excluding `198.18.0.0/15`
+ *   benchmarking/virtual pools and `64:ff9b::/96` NAT64 prefixes.
+ * - `cn-ip`: Mainland China dual-stack CIDRs from `gaoyifan/china-operator-ip`.
+ * - `telegram-ip`: Official Telegram IPv4/IPv6 ranges from `core.telegram.org`.
+ */
+
+import { consola } from 'consola';
+import { IpSet, isValidCidr } from '../ip';
+import type { IpRuleSet } from '../ruleset';
+import { CHINA_OPERATOR_IP_URL, TELEGRAM_IP_URL } from '../sources/ip';
+
+const PRIVATE_IP_SOURCES = [
+  'https://www.rfc-editor.org/rfc/rfc6890',
+  'https://www.rfc-editor.org/rfc/rfc8190',
+] as const;
+
+/**
+ * RFC 6890 / 8190 non-routable local, CGNAT, multicast, and broadcast CIDRs.
+ * Intentionally excludes `198.18.0.0/15` and `64:ff9b::/96`.
+ */
+export const PRIVATE_IP_CIDRS = [
+  '0.0.0.0/8',
+  '10.0.0.0/8',
+  '100.64.0.0/10',
+  '127.0.0.0/8',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '224.0.0.0/4',
+  '240.0.0.0/4',
+  '::/128',
+  '::1/128',
+  'fc00::/7',
+  'fe80::/10',
+  'ff00::/8',
+] as const;
+
+export interface IpCompileInputs {
+  readonly cnIp: readonly string[];
+  readonly telegramIp: readonly string[];
+}
+
+function finalizeIpSet(label: string, entries: readonly string[]): IpSet {
+  const rules = new IpSet(entries);
+  if (rules.size === 0) {
+    throw new Error(`Quality check failed: received empty ${label} dataset.`);
+  }
+  let ipv4 = 0;
+  let ipv6 = 0;
+  for (const cidr of rules) {
+    if (!isValidCidr(cidr)) {
+      throw new Error(`Invalid CIDR entry in ${label}: "${cidr}".`);
+    }
+    if (cidr.includes(':')) {
+      ipv6++;
+    } else {
+      ipv4++;
+    }
+  }
+  consola.success(
+    `[${label}] Verified ${rules.size} CIDRs (${ipv4} IPv4, ${ipv6} IPv6).`,
+  );
+  return rules;
+}
+
+/** Compiles `private-ip`, `cn-ip`, and `telegram-ip` from fetched upstream CIDR lists. */
+export function compileIpRuleSets(
+  inputs: IpCompileInputs,
+): readonly IpRuleSet[] {
+  return [
+    {
+      name: 'private-ip',
+      kind: 'ip',
+      description:
+        'Private, loopback, link-local, CGNAT, multicast, and broadcast IP ranges',
+      sources: PRIVATE_IP_SOURCES,
+      rules: finalizeIpSet('private-ip', PRIVATE_IP_CIDRS),
+    },
+    {
+      name: 'cn-ip',
+      kind: 'ip',
+      description:
+        'Mainland China IPv4/IPv6 CIDRs from Chinese ISP BGP routing tables',
+      sources: [CHINA_OPERATOR_IP_URL],
+      rules: finalizeIpSet('cn-ip', inputs.cnIp),
+    },
+    {
+      name: 'telegram-ip',
+      kind: 'ip',
+      description: 'Official Telegram IPv4/IPv6 CIDR ranges',
+      sources: [TELEGRAM_IP_URL],
+      rules: finalizeIpSet('telegram-ip', inputs.telegramIp),
+    },
+  ];
+}

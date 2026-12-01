@@ -2,10 +2,17 @@ import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { consola } from 'consola';
+import {
+  compileDomainRuleSets,
+  EXCLUDED_CACHE_SERVICES,
+} from './compile/domain';
+import { compileIpRuleSets } from './compile/ip';
 import { renderAxion } from './exporters/axion';
-import { compileChinaOperatorIp } from './pipelines/china-operator-ip';
-import { compileDomainListCommunity } from './pipelines/domain-list-community';
 import type { Exporter, RenderedArtifact, RuleSet } from './ruleset';
+import { fetchCacheDomains } from './sources/cache-domains';
+import { fetchDomainListCommunity } from './sources/dlc';
+import { fetchLines } from './sources/http';
+import { CHINA_OPERATOR_IP_URL, TELEGRAM_IP_URL } from './sources/ip';
 
 const EXPORTERS: readonly Exporter[] = [renderAxion];
 
@@ -105,16 +112,22 @@ async function emitArtifacts(
 
 async function main(): Promise<void> {
   const startTime = performance.now();
-  consola.start('Axion Rules Compiler v1.0.0');
+  consola.start('Axion Rules Compiler');
 
   try {
-    consola.info('Compiling rule-sets from upstream sources...');
-    const ruleSets = (
-      await Promise.all([
-        compileChinaOperatorIp(),
-        compileDomainListCommunity(),
-      ])
-    ).flat();
+    consola.info('Fetching upstream sources...');
+    const [cnIp, telegramIp, dlc, cacheDomains] = await Promise.all([
+      fetchLines(CHINA_OPERATOR_IP_URL),
+      fetchLines(TELEGRAM_IP_URL),
+      fetchDomainListCommunity(),
+      fetchCacheDomains(EXCLUDED_CACHE_SERVICES),
+    ]);
+
+    consola.info('Compiling rule-sets...');
+    const ruleSets: readonly RuleSet[] = [
+      ...compileIpRuleSets({ cnIp, telegramIp }),
+      ...compileDomainRuleSets({ dlc, cacheDomains }),
+    ];
 
     consola.info('Exporting artifacts to disk...');
     await emitArtifacts(ruleSets, EXPORTERS, 'dist', new Date().toISOString());

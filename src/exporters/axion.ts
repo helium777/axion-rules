@@ -1,8 +1,9 @@
+import { compareCidr } from '../ip';
 import type { RenderedArtifact, RuleSet } from '../ruleset';
 
 function formatLines(ruleSet: RuleSet): readonly string[] {
   if (ruleSet.kind === 'ip') {
-    return [...ruleSet.rules];
+    return [...ruleSet.rules].sort(compareCidr);
   }
 
   return [

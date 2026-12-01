@@ -111,16 +111,41 @@ export class DomainSet implements Iterable<string> {
     return new DomainSet({ suffix, exact, sub });
   }
 
+  /** Returns a new `DomainSet` containing all rules from both sets. */
+  union(other: DomainSet): DomainSet {
+    return new DomainSet({
+      suffix: this.suffix.union(other.suffix),
+      exact: this.exact.union(other.exact),
+      sub: this.sub.union(other.sub),
+    });
+  }
+
   /** Returns a new `DomainSet` with entries already covered by a broader rule pruned. */
   collapse(): DomainSet {
+    // Promote any domain present in both `exact` and `sub` to `suffix` ({x} ∪ {*.x} = suffix x).
+    const promoted = new Set<string>(this.suffix);
+    for (const d of this.exact) {
+      if (this.sub.has(d)) {
+        promoted.add(d);
+      }
+    }
+    const base =
+      promoted.size === this.suffix.size
+        ? this
+        : new DomainSet({
+            suffix: promoted,
+            exact: this.exact.values().filter((d) => !promoted.has(d)),
+            sub: this.sub.values().filter((d) => !promoted.has(d)),
+          });
+
     return new DomainSet({
-      suffix: this.suffix.values().filter((d) => !this.#hasCoveringParent(d)),
-      exact: this.exact
+      suffix: base.suffix.values().filter((d) => !base.#hasCoveringParent(d)),
+      exact: base.exact
         .values()
-        .filter((d) => !this.suffix.has(d) && !this.#hasCoveringParent(d)),
-      sub: this.sub
+        .filter((d) => !base.suffix.has(d) && !base.#hasCoveringParent(d)),
+      sub: base.sub
         .values()
-        .filter((d) => !this.suffix.has(d) && !this.#hasCoveringParent(d)),
+        .filter((d) => !base.suffix.has(d) && !base.#hasCoveringParent(d)),
     });
   }
 
