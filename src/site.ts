@@ -50,7 +50,7 @@ function formatUtc(date: Date): string {
   return `${y}-${m}-${d} ${hh}:${mm} UTC`;
 }
 
-/** Renders a static, dependency-free HTML index for the generated rule-sets. */
+/** Renders a static, dependency-free HTML index for the generated rulesets. */
 export function renderIndexHtml(
   generatedAt: Date,
   items: readonly {
@@ -83,7 +83,7 @@ export function renderIndexHtml(
 <main>
 <h1>Axion Rules</h1>
 <table>
-<thead><tr><th>Rule-set</th><th class="num">Entries</th><th class="num">Size</th></tr></thead>
+<thead><tr><th>Ruleset</th><th class="num">Entries</th><th class="num">Size</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>

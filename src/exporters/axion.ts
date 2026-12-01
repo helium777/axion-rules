@@ -13,7 +13,7 @@ function formatLines(ruleSet: RuleSet): readonly string[] {
   ];
 }
 
-/** Renders a rule-set into Axion native `.txt` format. */
+/** Renders a ruleset into Axion native `.txt` format. */
 export function renderAxion(ruleSet: RuleSet): RenderedArtifact {
   const lines = formatLines(ruleSet);
   const header = [

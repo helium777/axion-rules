@@ -1,5 +1,5 @@
 /**
- * Compiles IP rule-sets:
+ * Compiles IP rulesets:
  * - `private-ip`: RFC 6890 / 8190 non-global ranges, excluding `198.18.0.0/15`
  *   benchmarking/virtual pools and `64:ff9b::/96` NAT64 prefixes.
  * - `cn-ip`: Mainland China dual-stack CIDRs from `gaoyifan/china-operator-ip`.
@@ -93,7 +93,7 @@ export function compileIpRuleSets(inputs: IpCompileInputs): CompiledIpRuleSets {
     telegram: {
       name: 'telegram-ip',
       kind: 'ip',
-      description: 'Official Telegram IPv4/IPv6 CIDR ranges',
+      description: 'Telegram IPv4/IPv6 CIDR ranges',
       sources: [TELEGRAM_IP_URL],
       rules: finalizeIpSet('telegram-ip', inputs.telegramIp),
     },

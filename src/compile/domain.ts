@@ -1,5 +1,5 @@
 /**
- * Compiles domain rule-sets from `v2fly/domain-list-community` and `uklans/cache-domains`:
+ * Compiles domain rulesets from `v2fly/domain-list-community` and `uklans/cache-domains`:
  *
  * - `cn-domain`:
  *   Union `geolocation-cn`, `tld-cn`, and `@cn`-tagged endpoints from `CN_CDN_BLOCKS`.
@@ -34,7 +34,7 @@ import {
 /** Vendors whose `@cn` endpoints represent stable Mainland China CDNs. */
 export const CN_CDN_BLOCKS = ['apple', 'steam', 'microsoft'] as const;
 
-/** Blocks excluded from `geolocation-!cn` (adult noise and local-only infra). */
+/** Blocks excluded from `geolocation-!cn`. */
 export const EXCLUDED_GLOBAL_BLOCKS = [
   'category-porn',
   'category-ntp',
@@ -105,13 +105,12 @@ export interface CompiledDomainRuleSets {
   readonly gameDownload: DomainRuleSet;
 }
 
-/** Compiles all domain rule-sets purely in memory from fetched upstream datasets. */
+/** Compiles all domain rulesets purely in memory from fetched upstream datasets. */
 export function compileDomainRuleSets(
   inputs: DomainCompileInputs,
 ): CompiledDomainRuleSets {
   const { dlc, cacheDomains } = inputs;
 
-  // cn-domain
   const cnRaw = [
     ...dlc.getBlock('geolocation-cn'),
     ...dlc.getBlock('tld-cn'),
@@ -121,7 +120,6 @@ export function compileDomainRuleSets(
   ];
   const cnRules = compileDlcRules('cn-domain', cnRaw);
 
-  // global-domain
   const globalRawAll = dlc.getBlock('geolocation-!cn');
   const globalRaw = globalRawAll.filter((r) => !hasDlcTag(r, 'cn'));
   const globalCnTagged = globalRawAll.length - globalRaw.length;
@@ -138,7 +136,6 @@ export function compileDomainRuleSets(
   );
   const globalRules = finalizeDomainSet('global-domain', globalSubtracted);
 
-  // Focused DLC rule-sets
   const httpdnsRules = compileDlcRules(
     'httpdns-domain',
     dlc.getBlock('category-httpdns-cn'),
@@ -153,7 +150,6 @@ export function compileDomainRuleSets(
     dlc.getBlock('telegram'),
   );
 
-  // game-download-domain: uklans/cache-domains ∪ DLC game downloads (non-@cn) \ cn-domain
   const dlcGameAll = dlc.getBlock('category-game-platforms-download');
   const dlcGameNonCn = dlcGameAll.filter((r) => !hasDlcTag(r, 'cn'));
   const dlcGameParsed = parseDlcRules(dlcGameNonCn);
@@ -171,22 +167,21 @@ export function compileDomainRuleSets(
     cn: {
       name: 'cn-domain',
       kind: 'domain',
-      description:
-        'Mainland China domains, .cn TLDs, and China-hosted CDN endpoints',
+      description: 'Mainland China domains and China-hosted CDN endpoints',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: cnRules,
     },
     global: {
       name: 'global-domain',
       kind: 'domain',
-      description: 'Non-China global domains',
+      description: 'Global domains outside Mainland China',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: globalRules,
     },
     httpdns: {
       name: 'httpdns-domain',
       kind: 'domain',
-      description: 'Mainland China application HTTPDNS service endpoints',
+      description: 'Mainland China application HTTPDNS endpoints',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: httpdnsRules,
     },
@@ -207,7 +202,7 @@ export function compileDomainRuleSets(
     gameDownload: {
       name: 'game-download-domain',
       kind: 'domain',
-      description: 'Game platform content delivery and download CDN domains',
+      description: 'Game platform download CDN domains',
       sources: [CACHE_DOMAINS_MANIFEST_URL, DOMAIN_LIST_COMMUNITY_URL],
       rules: gameDownloadRules,
     },

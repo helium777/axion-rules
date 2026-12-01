@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Compiled routing rulesets for Axion.",
+  "description": "Routing rulesets for Axion",
   "scripts": {
     "build": "tsx src/index.ts",
     "lint": "biome check",

@@ -113,7 +113,7 @@ async function emitArtifacts(
 
 async function main(): Promise<void> {
   const startTime = performance.now();
-  consola.start('Axion Rules Compiler');
+  consola.start('Axion Rules');
 
   try {
     consola.info('Fetching upstream sources...');
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
       fetchCacheDomains(EXCLUDED_CACHE_SERVICES),
     ]);
 
-    consola.info('Compiling rule-sets...');
+    consola.info('Compiling rulesets...');
     const ip = compileIpRuleSets({ cnIp, telegramIp });
     const domain = compileDomainRuleSets({ dlc, cacheDomains });
     const ruleSets: readonly RuleSet[] = [
