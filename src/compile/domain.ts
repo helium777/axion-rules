@@ -1,6 +1,9 @@
 /**
- * Compiles domain rulesets from `v2fly/domain-list-community` and `uklans/cache-domains`:
+ * Compiles domain rulesets from static local/private suffixes, `v2fly/domain-list-community`,
+ * and `uklans/cache-domains`:
  *
+ * - `private-domain`:
+ *   Reserved and common de facto local/private suffixes (`PRIVATE_DOMAIN_SUFFIXES`).
  * - `cn-domain`:
  *   Union `geolocation-cn`, `tld-cn`, and `@cn`-tagged endpoints from `CN_CDN_BLOCKS`.
  * - `global-domain`:
@@ -31,14 +34,21 @@ import {
   parseDlcRules,
 } from '../sources/dlc';
 
-const LAN_DOMAIN_SOURCES = [
+const PRIVATE_DOMAIN_SOURCES = [
   'https://www.rfc-editor.org/rfc/rfc6761',
   'https://www.rfc-editor.org/rfc/rfc6762',
   'https://www.rfc-editor.org/rfc/rfc8375',
+  'https://www.icann.org/en/board-activities-and-meetings/materials/approved-resolutions-special-meeting-of-the-icann-board-29-07-2024-en',
 ] as const;
 
-/** Standard local and private LAN domain suffixes (RFC 6761 / 6762 / 8375). */
-export const LAN_DOMAIN_SUFFIXES = [
+/**
+ * Reserved and common de facto local and private network domain suffixes:
+ * - Standardized/reserved: `localhost` (RFC 6761 §6.3), `local` (RFC 6762 §3),
+ *   `home.arpa` (RFC 8375), `internal` (ICANN Board Resolution 2024.07.29.06).
+ * - De facto conventions: `lan` (OpenWrt/dnsmasq; noted in RFC 6762 Appendix G),
+ *   `localdomain` (Unix/Linux `/etc/hosts`).
+ */
+export const PRIVATE_DOMAIN_SUFFIXES = [
   'home.arpa',
   'internal',
   'lan',
@@ -113,7 +123,7 @@ function compileDlcRules(
 }
 
 export interface CompiledDomainRuleSets {
-  readonly lan: DomainRuleSet;
+  readonly private: DomainRuleSet;
   readonly cn: DomainRuleSet;
   readonly global: DomainRuleSet;
   readonly httpdns: DomainRuleSet;
@@ -122,14 +132,14 @@ export interface CompiledDomainRuleSets {
   readonly gameDownload: DomainRuleSet;
 }
 
-/** Compiles all domain rulesets purely in memory from static RFC constants and fetched upstream datasets. */
+/** Compiles all domain rulesets purely in memory from static local constants and fetched upstream datasets. */
 export function compileDomainRuleSets(
   inputs: DomainCompileInputs,
 ): CompiledDomainRuleSets {
   const { dlc, cacheDomains } = inputs;
-  const lanRules = finalizeDomainSet(
-    'lan-domain',
-    new DomainSet({ suffix: LAN_DOMAIN_SUFFIXES }),
+  const privateRules = finalizeDomainSet(
+    'private-domain',
+    new DomainSet({ suffix: PRIVATE_DOMAIN_SUFFIXES }),
   );
 
   const cnRaw = [
@@ -185,12 +195,12 @@ export function compileDomainRuleSets(
   );
 
   return {
-    lan: {
-      name: 'lan-domain',
+    private: {
+      name: 'private-domain',
       kind: 'domain',
-      description: 'Standard local and private LAN domain suffixes',
-      sources: LAN_DOMAIN_SOURCES,
-      rules: lanRules,
+      description: 'Local and private network domain suffixes',
+      sources: PRIVATE_DOMAIN_SOURCES,
+      rules: privateRules,
     },
     cn: {
       name: 'cn-domain',
@@ -223,7 +233,7 @@ export function compileDomainRuleSets(
     telegram: {
       name: 'telegram-domain',
       kind: 'domain',
-      description: 'Telegram messaging and ecosystem domains',
+      description: 'Telegram domains',
       sources: [DOMAIN_LIST_COMMUNITY_URL],
       rules: telegramRules,
     },

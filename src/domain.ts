@@ -6,7 +6,11 @@ export function normalizeDomain(domain: string): string {
   return domain.trim().toLowerCase().replace(/\.$/, '');
 }
 
-/** Validates a normalized domain against RFC 1035/1123/3696 rules (rejects numeric TLDs / IPv4). */
+/**
+ * Validates a pre-normalized (lowercase, trimmed, no trailing dot) ASCII LDH
+ * hostname against RFC 1035 / 1123 / 3696 rules. Allows single-label names
+ * (e.g. `localhost`) and rejects all-numeric TLDs (including IPv4 literals).
+ */
 export function isValidDomain(domain: string): boolean {
   if (domain.length === 0 || domain.length > 253) {
     return false;

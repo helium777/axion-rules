@@ -1,7 +1,8 @@
 /**
  * Compiles IP rulesets:
- * - `private-ip`: RFC 6890 / 8190 non-global ranges, excluding `198.18.0.0/15`
- *   benchmarking/virtual pools and `64:ff9b::/96` NAT64 prefixes.
+ * - `private-ip`: Curated non-public, local-use NAT64 (`64:ff9b:1::/48`), and
+ *   multicast ranges for direct proxy bypass, omitting benchmarking/Fake-IP
+ *   (`198.18.0.0/15`), IPv4-mapped (`::ffff:0:0/96`), and documentation/niche blocks.
  * - `lan-ip`: RFC 1918 + RFC 4193 private LAN unicast ranges.
  * - `cn-ip`: Mainland China dual-stack CIDRs from `gaoyifan/china-operator-ip`.
  * - `telegram-ip`: Official Telegram IPv4/IPv6 ranges from `core.telegram.org`.
@@ -15,6 +16,9 @@ import { CHINA_OPERATOR_IP_URL, TELEGRAM_IP_URL } from '../sources/ip';
 const PRIVATE_IP_SOURCES = [
   'https://www.rfc-editor.org/rfc/rfc6890',
   'https://www.rfc-editor.org/rfc/rfc8190',
+  'https://www.rfc-editor.org/rfc/rfc8215',
+  'https://www.rfc-editor.org/rfc/rfc5771',
+  'https://www.rfc-editor.org/rfc/rfc4291',
 ] as const;
 
 const LAN_IP_SOURCES = [
@@ -23,8 +27,19 @@ const LAN_IP_SOURCES = [
 ] as const;
 
 /**
- * RFC 6890 / 8190 non-routable local, CGNAT, multicast, and broadcast CIDRs.
- * Intentionally excludes `198.18.0.0/15` and `64:ff9b::/96`.
+ * Curated non-public and multicast CIDRs for direct/local proxy bypass.
+ *
+ * Includes common non-global ranges from the IANA Special-Purpose Registries
+ * (RFC 6890 / 8190; `240.0.0.0/4` also covers `255.255.255.255/32`), local-use
+ * NAT64 (`64:ff9b:1::/48`, RFC 8215), and full IPv4/IPv6 multicast blocks
+ * (`224.0.0.0/4` RFC 5771, `ff00::/8` RFC 4291 §2.7, including globally scoped
+ * multicast since proxies do not tunnel multicast).
+ *
+ * Intentionally omits `198.18.0.0/15` (benchmarking / common Fake-IP pool),
+ * `::ffff:0:0/96` (IPv4-mapped IPv6, which would misclassify public IPv4 peers
+ * in consumers that do not unmap dual-stack addresses), and documentation/niche
+ * special-purpose allocations. `64:ff9b::/96` (RFC 6052 Well-Known NAT64) is
+ * globally reachable and therefore not included.
  */
 export const PRIVATE_IP_CIDRS = [
   '0.0.0.0/8',
@@ -38,6 +53,7 @@ export const PRIVATE_IP_CIDRS = [
   '240.0.0.0/4',
   '::/128',
   '::1/128',
+  '64:ff9b:1::/48',
   'fc00::/7',
   'fe80::/10',
   'ff00::/8',
@@ -92,30 +108,28 @@ export function compileIpRuleSets(inputs: IpCompileInputs): CompiledIpRuleSets {
     private: {
       name: 'private-ip',
       kind: 'ip',
-      description:
-        'Private, loopback, link-local, CGNAT, multicast, and broadcast IP ranges',
+      description: 'Non-public and multicast IP ranges',
       sources: PRIVATE_IP_SOURCES,
       rules: finalizeIpSet('private-ip', PRIVATE_IP_CIDRS),
     },
     lan: {
       name: 'lan-ip',
       kind: 'ip',
-      description: 'RFC 1918 and RFC 4193 private LAN unicast IP ranges',
+      description: 'Private LAN unicast IP ranges',
       sources: LAN_IP_SOURCES,
       rules: finalizeIpSet('lan-ip', LAN_IP_CIDRS),
     },
     cn: {
       name: 'cn-ip',
       kind: 'ip',
-      description:
-        'Mainland China IPv4/IPv6 CIDRs from Chinese ISP BGP routing tables',
+      description: 'Mainland China IP ranges',
       sources: [CHINA_OPERATOR_IP_URL],
       rules: finalizeIpSet('cn-ip', inputs.cnIp),
     },
     telegram: {
       name: 'telegram-ip',
       kind: 'ip',
-      description: 'Telegram IPv4/IPv6 CIDR ranges',
+      description: 'Telegram IP ranges',
       sources: [TELEGRAM_IP_URL],
       rules: finalizeIpSet('telegram-ip', inputs.telegramIp),
     },
