@@ -2,6 +2,7 @@
  * Compiles IP rulesets:
  * - `private-ip`: RFC 6890 / 8190 non-global ranges, excluding `198.18.0.0/15`
  *   benchmarking/virtual pools and `64:ff9b::/96` NAT64 prefixes.
+ * - `lan-ip`: RFC 1918 + RFC 4193 private LAN unicast ranges.
  * - `cn-ip`: Mainland China dual-stack CIDRs from `gaoyifan/china-operator-ip`.
  * - `telegram-ip`: Official Telegram IPv4/IPv6 ranges from `core.telegram.org`.
  */
@@ -14,6 +15,11 @@ import { CHINA_OPERATOR_IP_URL, TELEGRAM_IP_URL } from '../sources/ip';
 const PRIVATE_IP_SOURCES = [
   'https://www.rfc-editor.org/rfc/rfc6890',
   'https://www.rfc-editor.org/rfc/rfc8190',
+] as const;
+
+const LAN_IP_SOURCES = [
+  'https://www.rfc-editor.org/rfc/rfc1918',
+  'https://www.rfc-editor.org/rfc/rfc4193',
 ] as const;
 
 /**
@@ -35,6 +41,14 @@ export const PRIVATE_IP_CIDRS = [
   'fc00::/7',
   'fe80::/10',
   'ff00::/8',
+] as const;
+
+/** Pure RFC 1918 and RFC 4193 private LAN unicast IP ranges. */
+export const LAN_IP_CIDRS = [
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  'fc00::/7',
 ] as const;
 
 export interface IpCompileInputs {
@@ -67,11 +81,12 @@ function finalizeIpSet(label: string, entries: readonly string[]): IpSet {
 
 export interface CompiledIpRuleSets {
   readonly private: IpRuleSet;
+  readonly lan: IpRuleSet;
   readonly cn: IpRuleSet;
   readonly telegram: IpRuleSet;
 }
 
-/** Compiles `private-ip`, `cn-ip`, and `telegram-ip` from fetched upstream CIDR lists. */
+/** Compiles `private-ip`, `lan-ip`, `cn-ip`, and `telegram-ip` from static RFC and upstream CIDR lists. */
 export function compileIpRuleSets(inputs: IpCompileInputs): CompiledIpRuleSets {
   return {
     private: {
@@ -81,6 +96,13 @@ export function compileIpRuleSets(inputs: IpCompileInputs): CompiledIpRuleSets {
         'Private, loopback, link-local, CGNAT, multicast, and broadcast IP ranges',
       sources: PRIVATE_IP_SOURCES,
       rules: finalizeIpSet('private-ip', PRIVATE_IP_CIDRS),
+    },
+    lan: {
+      name: 'lan-ip',
+      kind: 'ip',
+      description: 'RFC 1918 and RFC 4193 private LAN unicast IP ranges',
+      sources: LAN_IP_SOURCES,
+      rules: finalizeIpSet('lan-ip', LAN_IP_CIDRS),
     },
     cn: {
       name: 'cn-ip',

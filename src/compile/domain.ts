@@ -21,7 +21,7 @@
  */
 
 import { consola } from 'consola';
-import { type DomainSet, isValidDomain } from '../domain';
+import { DomainSet, isValidDomain } from '../domain';
 import type { DomainRuleSet } from '../ruleset';
 import { CACHE_DOMAINS_MANIFEST_URL } from '../sources/cache-domains';
 import {
@@ -30,6 +30,22 @@ import {
   hasDlcTag,
   parseDlcRules,
 } from '../sources/dlc';
+
+const LAN_DOMAIN_SOURCES = [
+  'https://www.rfc-editor.org/rfc/rfc6761',
+  'https://www.rfc-editor.org/rfc/rfc6762',
+  'https://www.rfc-editor.org/rfc/rfc8375',
+] as const;
+
+/** Standard local and private LAN domain suffixes (RFC 6761 / 6762 / 8375). */
+export const LAN_DOMAIN_SUFFIXES = [
+  'home.arpa',
+  'internal',
+  'lan',
+  'local',
+  'localdomain',
+  'localhost',
+] as const;
 
 /** Vendors whose `@cn` endpoints represent stable Mainland China CDNs. */
 export const CN_CDN_BLOCKS = ['apple', 'steam', 'microsoft'] as const;
@@ -97,6 +113,7 @@ function compileDlcRules(
 }
 
 export interface CompiledDomainRuleSets {
+  readonly lan: DomainRuleSet;
   readonly cn: DomainRuleSet;
   readonly global: DomainRuleSet;
   readonly httpdns: DomainRuleSet;
@@ -105,11 +122,15 @@ export interface CompiledDomainRuleSets {
   readonly gameDownload: DomainRuleSet;
 }
 
-/** Compiles all domain rulesets purely in memory from fetched upstream datasets. */
+/** Compiles all domain rulesets purely in memory from static RFC constants and fetched upstream datasets. */
 export function compileDomainRuleSets(
   inputs: DomainCompileInputs,
 ): CompiledDomainRuleSets {
   const { dlc, cacheDomains } = inputs;
+  const lanRules = finalizeDomainSet(
+    'lan-domain',
+    new DomainSet({ suffix: LAN_DOMAIN_SUFFIXES }),
+  );
 
   const cnRaw = [
     ...dlc.getBlock('geolocation-cn'),
@@ -164,6 +185,13 @@ export function compileDomainRuleSets(
   );
 
   return {
+    lan: {
+      name: 'lan-domain',
+      kind: 'domain',
+      description: 'Standard local and private LAN domain suffixes',
+      sources: LAN_DOMAIN_SOURCES,
+      rules: lanRules,
+    },
     cn: {
       name: 'cn-domain',
       kind: 'domain',

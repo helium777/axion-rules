@@ -129,6 +129,8 @@ async function main(): Promise<void> {
     const domain = compileDomainRuleSets({ dlc, cacheDomains });
     const ruleSets: readonly RuleSet[] = [
       ip.private,
+      ip.lan,
+      domain.lan,
       ip.cn,
       domain.cn,
       domain.global,
